@@ -232,7 +232,12 @@ function parseCardStyle(form: FormData) {
 }
 function parseAccountForm(form: FormData) {
   const parsed = z.object({ name: z.string().trim().min(2).max(40), kind: z.enum(['checking', 'savings', 'cash', 'credit_card']), initialBalance: z.preprocess(value => parseMoneyToCents(value || 0), z.number().int().safe()) }).parse({ name: form.get('name'), kind: form.get('kind'), initialBalance: form.get('initialBalance') })
-  if (parsed.kind !== 'credit_card') return { name: parsed.name, kind: parsed.kind, initialBalanceCents: parsed.initialBalance, closingDay: null, dueDay: null, cardBrand: null, cardColor: null, cardLastDigits: null, creditLimitCents: null }
+  if (parsed.kind !== 'credit_card') {
+    // Conta corrente e poupança podem ser mostradas como cartão (débito); dinheiro não.
+    const showAsCard = form.get('showAsCard') === 'on' && (parsed.kind === 'checking' || parsed.kind === 'savings')
+    const style = showAsCard ? parseCardStyle(form) : { cardBrand: null, cardColor: null, cardLastDigits: null }
+    return { name: parsed.name, kind: parsed.kind, initialBalanceCents: parsed.initialBalance, closingDay: null, dueDay: null, ...style, creditLimitCents: null }
+  }
   const day = z.coerce.number().int().min(1).max(31)
   const creditLimitCents = z.preprocess(value => (value ? parseMoneyToCents(value) : null), z.number({ error: 'Informe um limite válido' }).int().safe().positive('O limite deve ser maior que zero').nullable()).parse(textValue(form.get('creditLimit')))
   // No cartão o formulário pede a dívida já existente, que entra no saldo como valor negativo.
