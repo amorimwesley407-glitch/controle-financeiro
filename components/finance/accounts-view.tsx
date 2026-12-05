@@ -34,6 +34,7 @@ function AccountDialog({ account }: { account?: Account }) {
   const [brand, setBrand] = useState(account?.cardBrand ?? "none");
   const [chosenColor, setChosenColor] = useState(account?.cardColor ?? "");
   const [lastDigits, setLastDigits] = useState(account?.cardLastDigits ?? "");
+  const [showAsCard, setShowAsCard] = useState(Boolean(account?.cardColor));
   const color = getCardColor(chosenColor, name);
   // A janela fica montada entre as aberturas: sem isto, um cadastro novo herdaria os dados do anterior.
   function changeOpen(next: boolean) {
@@ -43,11 +44,15 @@ function AccountDialog({ account }: { account?: Account }) {
       setBrand(account?.cardBrand ?? "none");
       setChosenColor(account?.cardColor ?? "");
       setLastDigits(account?.cardLastDigits ?? "");
+      setShowAsCard(Boolean(account?.cardColor));
     }
     setOpen(next);
   }
   const [pending, startTransition] = useTransition();
   const isCard = kind === "credit_card";
+  // Conta corrente e poupança podem ser mostradas com o visual de cartão (uso como cartão de débito), sem fatura nem limite.
+  const canShowAsCard = kind === "checking" || kind === "savings";
+  const hasCardVisual = isCard || (canShowAsCard && showAsCard);
   const initialValue = account ? Math.abs(account.initialBalanceCents) / 100 : 0;
   function submit(form: FormData) {
     startTransition(async () => {
@@ -97,7 +102,22 @@ function AccountDialog({ account }: { account?: Account }) {
               </SelectContent>
             </Select>
           </Field>
-          {isCard && (
+          {canShowAsCard && (
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                name="showAsCard"
+                checked={showAsCard}
+                onChange={(event) => setShowAsCard(event.target.checked)}
+                className="mt-0.5 size-4 accent-primary"
+              />
+              <span>
+                Mostrar como cartão
+                <span className="block text-xs text-muted-foreground">Para usar a conta como cartão de débito: ganha cor, bandeira e final do cartão. Continua sem fatura nem limite.</span>
+              </span>
+            </label>
+          )}
+          {hasCardVisual && (
             <>
               <div className="mx-auto w-full max-w-64">
                 <CreditCardVisual name={name} brand={brand} color={color} lastDigits={lastDigits} />
@@ -146,6 +166,10 @@ function AccountDialog({ account }: { account?: Account }) {
                 />
                 <p className="text-xs text-muted-foreground">Só para identificar o cartão. Nunca informe o número completo nem o código de segurança.</p>
               </Field>
+            </>
+          )}
+          {isCard && (
+            <>
               <div className="grid grid-cols-2 gap-4">
               <Field label="Dia do fechamento">
                 <Input name="closingDay" type="number" min="1" max="31" defaultValue={account?.closingDay ?? undefined} required />
@@ -433,6 +457,24 @@ export function AccountsView({ accounts, transfers, transactions, currentDate }:
                       limitCents={account.creditLimitCents}
                     />
                   ) : null}
+                </div>
+              );
+            if (account.cardColor)
+              return (
+                <div key={account.id} className="flex flex-col gap-2">
+                  <CreditCardVisual name={account.name} brand={account.cardBrand} color={account.cardColor} lastDigits={account.cardLastDigits} />
+                  <div className="flex items-center justify-between gap-2 px-1">
+                    <div className="min-w-0">
+                      <p className="text-xs text-muted-foreground">Saldo · {label}</p>
+                      <p className={`font-mono font-semibold ${balance < 0 ? "text-red-600 dark:text-red-400" : ""}`}>{brl(balance)}</p>
+                    </div>
+                    <div className="flex shrink-0">
+                      <AccountDialog account={account} />
+                      <Button variant="ghost" size="icon-sm" aria-label={`Excluir ${account.name}`} onClick={() => removeAccount(account)}>
+                        <Trash2 />
+                      </Button>
+                    </div>
+                  </div>
                 </div>
               );
             return (
