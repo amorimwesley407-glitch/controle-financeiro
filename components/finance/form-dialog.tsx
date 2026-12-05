@@ -56,7 +56,7 @@ export function FormDialog({
   const [goalAccountId, setGoalAccountId] = useState("none");
   const [installments, setInstallments] = useState("1");
   const [installmentStart, setInstallmentStart] = useState("1");
-  const [amountMode, setAmountMode] = useState<"total" | "installment">("total");
+  const [amountMode, setAmountMode] = useState<"total" | "installment">("installment");
   const [amount, setAmount] = useState("");
   const [transactionType, setTransactionType] = useState("expense");
   const [transactionCategoryId, setTransactionCategoryId] = useState("none");
